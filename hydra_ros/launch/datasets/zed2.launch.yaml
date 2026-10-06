@@ -1,0 +1,74 @@
+---
+launch:
+  - arg: {name: camera_model, default: zed2}
+  - arg: {name: camera_name, default: zed}
+  - arg: {name: model_name, default: $(env HOME)/hydra_ws/.models/ade20k-efficientvit_seg_l2.onnx}
+  - arg: {name: model_config_path, default: $(find-pkg-share semantic_inference_ros)/config/models/ade20k-efficientvit_seg_l2.yaml}
+  - arg: {name: labelspace_name, default: ade20k_mit}
+  - arg: {name: zed_rgb_topic, default: /$(var camera_name)/zed_node/rgb/color/rect/image}
+  - arg: {name: zed_depth_topic, default: /$(var camera_name)/zed_node/depth/depth_registered}
+  - arg: {name: zed_camera_info_topic, default: /$(var camera_name)/zed_node/rgb/color/rect/camera_info}
+  - arg: {name: use_sim_time, default: 'false'}
+  - arg: {name: dataset, default: zed2}
+  - arg: {name: log_path, default: '$(env HOME)/hydra_ws/src/planner/heracles/heracles/examples/scene_graphs'}
+
+  # zed
+  - include:
+      file: $(find-pkg-share zed_wrapper)/launch/zed_camera.launch.py
+      arg:
+        - {name: camera_model, value: $(var camera_model)}
+        - {name: camera_name, value: $(var camera_name)}
+        - {name: use_sim_time, value: $(var use_sim_time)}
+        - {name: ros_params_override_path, value: $(find-pkg-share hydra_ros)/config/datasets/zed2_vio_override.yaml}
+
+
+  # semantic inference
+  - node:
+      pkg: semantic_inference_ros
+      exec: closed_set_node
+      namespace: frontleft
+      name: segmentation
+      remap:
+        - {from: color/image_raw, to: $(var zed_rgb_topic)}
+        - {from: color/camera_info, to: $(var zed_camera_info_topic)}
+        - {from: depth/image_rect, to: $(var zed_depth_topic)}
+      args: >
+        --config-utilities-file $(var model_config_path)
+        --config-utilities-file $(find-pkg-share semantic_inference_ros)/config/label_groupings/$(var labelspace_name).yaml@output/recolor
+        --config-utilities-yaml {output: {recolor: {colormap_path: $(find-pkg-share semantic_inference_ros)/config/distinct_150_colors.csv}}}
+        --config-utilities-yaml {segmenter: {model: {model_file: $(var model_name)}}}
+        --config-utilities-yaml {worker: {max_queue_size: 1, image_separation_s: 0.0}}
+
+  # hydra
+  - set_remap: {from: hydra/input/frontleft/rgb/image_raw, to: $(var zed_rgb_topic)}
+  - set_remap: {from: hydra/input/frontleft/depth_registered/image_rect, to: $(var zed_depth_topic)}
+  - set_remap: {from: hydra/input/frontleft/rgb/camera_info, to: $(var zed_camera_info_topic)}
+  - set_remap: {from: hydra/input/frontleft/semantic/image_raw, to: /frontleft/semantic/image_raw}
+  - node:
+      pkg: hydra_ros
+      exec: hydra_ros_node
+      name: hydra
+      param:
+        - {name: use_sim_time, value: $(var use_sim_time)}
+      args: >-
+        --config-utilities-file $(find-pkg-share hydra_ros)/config/datasets/$(var dataset).yaml
+        --config-utilities-file $(find-pkg-share hydra)/config/label_spaces/$(var labelspace_name)_label_space.yaml
+        --config-utilities-yaml {print_missing: false, show_config: true, verbosity: 2}
+        --config-utilities-yaml {log_path: $(var log_path)}
+        --config-utilities-yaml {glog_level: 0, glog_verbosity: 0}
+
+  # hydra visualizer
+  # - set_remap: {from: hydra_visualizer/dsg, to: hydra/backend/dsg}
+  # - include:
+  #     file: $(find-pkg-share hydra_visualizer)/launch/streaming_visualizer.launch.yaml
+  #     arg:
+  #       - {name: visualizer_frame, value: map}
+  #       - {name: rviz_path, value: $(find-pkg-share hydra_ros)/hydra_visualizer/rviz/zed.rviz}
+
+  - set_remap: {from: hydra_visualizer/dsg, to: hydra/backend/dsg}
+  - arg: {name: start_visualizer, default: 'true', description: run hydra visualizer}
+  - include:
+      file: $(find-pkg-share hydra_visualizer)/launch/streaming_visualizer.launch.yaml
+      if: $(var start_visualizer)
+      arg:
+        - {name: external_plugins_path, value: $(find-pkg-share hydra_ros)/config/hydra_ros_visualizer_plugins.yaml}

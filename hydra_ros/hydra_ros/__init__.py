@@ -69,7 +69,7 @@ class DsgSubscriber:
             f"Received dsg update message of {size_bytes} bytes"
         )
 
-        if not self._graph_set:
+        if not self._graph_set or msg.full_update:
             self._graph = dsg.DynamicSceneGraph.from_binary(msg.layer_contents.tobytes())
             self._graph_set = True
         else:
