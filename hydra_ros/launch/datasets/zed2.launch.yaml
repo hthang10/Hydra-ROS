@@ -1,5 +1,7 @@
 ---
 launch:
+  # Give hydra time to save the scene graph after Ctrl+C before SIGTERM (default 5 s)
+  - let: {name: sigterm_timeout, value: '60'}
   - arg: {name: camera_model, default: zed2}
   - arg: {name: camera_name, default: zed}
   - arg: {name: model_name, default: $(env HOME)/hydra_ws/.models/ade20k-efficientvit_seg_l2.onnx}
@@ -12,14 +14,14 @@ launch:
   - arg: {name: dataset, default: zed2}
   - arg: {name: log_path, default: '$(env HOME)/hydra_ws/src/planner/heracles/heracles/examples/scene_graphs'}
 
-  # zed
-  - include:
-      file: $(find-pkg-share zed_wrapper)/launch/zed_camera.launch.py
-      arg:
-        - {name: camera_model, value: $(var camera_model)}
-        - {name: camera_name, value: $(var camera_name)}
-        - {name: use_sim_time, value: $(var use_sim_time)}
-        - {name: ros_params_override_path, value: $(find-pkg-share hydra_ros)/config/datasets/zed2_vio_override.yaml}
+  # # zed
+  # - include:
+  #     file: $(find-pkg-share zed_wrapper)/launch/zed_camera.launch.py
+  #     arg:
+  #       - {name: camera_model, value: $(var camera_model)}
+  #       - {name: camera_name, value: $(var camera_name)}
+  #       - {name: use_sim_time, value: $(var use_sim_time)}
+  #       - {name: ros_params_override_path, value: $(find-pkg-share hydra_ros)/config/datasets/zed2_vio_override.yaml}
 
 
   # semantic inference

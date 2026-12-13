@@ -5,6 +5,9 @@ sensor_frame: zed_left_camera_frame
 enable_zmq_interface: false
 publish_backend_tf: true
 robot_id: 0
+# On Ctrl+C, stop modules right away instead of draining every queued frame,
+# so Hydra reaches save() before ros2 launch escalates to SIGTERM.
+force_shutdown: true
 input:
   type: RosInput
   tf_lookup:
